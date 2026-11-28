@@ -1,0 +1,290 @@
+{
+ "Q1": {
+  "sql": "SELECT d.afdeling,\n       COUNT(*)                                   AS forloeb,\n       ROUND(SUM(p.behandlingsomkostning_dkk) / 1e6, 1) AS mio_kr,\n       ROUND(AVG(p.behandlingsomkostning_dkk))    AS kr_pr_forloeb\nFROM patienter p\nJOIN diagnoser d ON d.diagnose = p.diagnose\nGROUP BY d.afdeling\nORDER BY mio_kr DESC;",
+  "cols": [
+   "afdeling",
+   "forloeb",
+   "mio_kr",
+   "kr_pr_forloeb"
+  ],
+  "rows": [
+   [
+    "Medicinsk afdeling",
+    960,
+    35.6,
+    37127.0
+   ],
+   [
+    "Endokrinologi",
+    660,
+    25.0,
+    37842.0
+   ],
+   [
+    "Lungemedicin",
+    472,
+    17.4,
+    36869.0
+   ],
+   [
+    "Kardiologi",
+    435,
+    17.0,
+    38975.0
+   ],
+   [
+    "Psykiatri",
+    288,
+    10.9,
+    37768.0
+   ],
+   [
+    "Onkologi",
+    185,
+    7.2,
+    39159.0
+   ]
+  ]
+ },
+ "Q2": {
+  "sql": "SELECT CASE\n         WHEN alder < 40 THEN '18-39'\n         WHEN alder < 60 THEN '40-59'\n         WHEN alder < 75 THEN '60-74'\n         ELSE '75+'\n       END                                              AS aldersgruppe,\n       COUNT(*)                                          AS patienter,\n       ROUND(100.0 * SUM(genindlaeggelse_30_dage = 'Ja') / COUNT(*), 1) AS pct_genindlagt,\n       ROUND(AVG(indlaeggelsesdage), 2)                  AS gns_dage\nFROM patienter\nGROUP BY aldersgruppe\nORDER BY aldersgruppe;",
+  "cols": [
+   "aldersgruppe",
+   "patienter",
+   "pct_genindlagt",
+   "gns_dage"
+  ],
+  "rows": [
+   [
+    "18-39",
+    439,
+    3.0,
+    3.6
+   ],
+   [
+    "40-59",
+    1157,
+    8.9,
+    4.08
+   ],
+   [
+    "60-74",
+    886,
+    24.8,
+    4.64
+   ],
+   [
+    "75+",
+    518,
+    44.0,
+    5.01
+   ]
+  ]
+ },
+ "Q3": {
+  "sql": "WITH risiko AS (\n  SELECT *,\n         CASE WHEN alder >= 75 OR sygdomsgrad_1_5 >= 4 OR antal_kroniske_lidelser >= 3\n              THEN 'Høj risiko' ELSE 'Øvrige' END AS gruppe\n  FROM patienter\n)\nSELECT gruppe,\n       COUNT(*)                                                         AS patienter,\n       ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM patienter), 1)    AS pct_af_alle,\n       SUM(genindlaeggelse_30_dage = 'Ja')                               AS genindlaeggelser,\n       ROUND(100.0 * SUM(genindlaeggelse_30_dage = 'Ja') / COUNT(*), 1)  AS pct_genindlagt\nFROM risiko\nGROUP BY gruppe;",
+  "cols": [
+   "gruppe",
+   "patienter",
+   "pct_af_alle",
+   "genindlaeggelser",
+   "pct_genindlagt"
+  ],
+  "rows": [
+   [
+    "Høj risiko",
+    1255,
+    41.8,
+    409,
+    32.6
+   ],
+   [
+    "Øvrige",
+    1745,
+    58.2,
+    155,
+    8.9
+   ]
+  ]
+ },
+ "Q4": {
+  "sql": "WITH medicin_tal AS (\n  SELECT diagnose, medicin, COUNT(*) AS n,\n         ROW_NUMBER() OVER (PARTITION BY diagnose ORDER BY COUNT(*) DESC) AS rang\n  FROM patienter\n  WHERE medicin IS NOT NULL\n  GROUP BY diagnose, medicin\n)\nSELECT diagnose, medicin AS mest_brugte_medicin, n AS patienter\nFROM medicin_tal\nWHERE rang = 1\nORDER BY patienter DESC;",
+  "cols": [
+   "diagnose",
+   "mest_brugte_medicin",
+   "patienter"
+  ],
+  "rows": [
+   [
+    "Højt blodtryk",
+    "Amlodipin",
+    230
+   ],
+   [
+    "Type 2-diabetes",
+    "Semaglutid",
+    218
+   ],
+   [
+    "Hjerte-kar-sygdom",
+    "Acetylsalicylsyre",
+    153
+   ],
+   [
+    "Depression",
+    "Escitalopram",
+    102
+   ],
+   [
+    "Lungebetændelse",
+    "Doxycyclin",
+    102
+   ],
+   [
+    "Astma",
+    "Budesonid",
+    99
+   ],
+   [
+    "KOL",
+    "Budesonid/formoterol",
+    71
+   ],
+   [
+    "Kræft",
+    "Tamoxifen",
+    65
+   ]
+  ]
+ },
+ "Q5": {
+  "sql": "SELECT strftime('%m', indlaeggelsesdato)                       AS maaned,\n       COUNT(*)                                                AS indlaeggelser,\n       SUM(COUNT(*)) OVER (ORDER BY strftime('%m', indlaeggelsesdato)) AS loebende_total,\n       ROUND(100.0 * SUM(indlaeggelsestype = 'Akut') / COUNT(*), 1) AS pct_akut\nFROM patienter\nGROUP BY maaned\nORDER BY maaned;",
+  "cols": [
+   "maaned",
+   "indlaeggelser",
+   "loebende_total",
+   "pct_akut"
+  ],
+  "rows": [
+   [
+    "01",
+    230,
+    230,
+    62.2
+   ],
+   [
+    "02",
+    211,
+    441,
+    64.0
+   ],
+   [
+    "03",
+    253,
+    694,
+    63.2
+   ],
+   [
+    "04",
+    248,
+    942,
+    62.5
+   ],
+   [
+    "05",
+    274,
+    1216,
+    61.3
+   ],
+   [
+    "06",
+    274,
+    1490,
+    63.1
+   ],
+   [
+    "07",
+    255,
+    1745,
+    59.6
+   ],
+   [
+    "08",
+    253,
+    1998,
+    64.8
+   ],
+   [
+    "09",
+    260,
+    2258,
+    61.9
+   ],
+   [
+    "10",
+    247,
+    2505,
+    63.2
+   ],
+   [
+    "11",
+    234,
+    2739,
+    60.7
+   ],
+   [
+    "12",
+    261,
+    3000,
+    62.1
+   ]
+  ]
+ },
+ "Q6": {
+  "sql": "SELECT region,\n       COUNT(*)                                                          AS patienter,\n       ROUND(100.0 * SUM(medlem_danmark = 'Ja') / COUNT(medlem_danmark), 1) AS pct_medlem,\n       ROUND(AVG(behandlingsomkostning_dkk))                             AS kr_pr_forloeb,\n       ROUND(100.0 * SUM(genindlaeggelse_30_dage = 'Ja') / COUNT(*), 1)  AS pct_genindlagt\nFROM patienter\nGROUP BY region\nORDER BY pct_genindlagt DESC;",
+  "cols": [
+   "region",
+   "patienter",
+   "pct_medlem",
+   "kr_pr_forloeb",
+   "pct_genindlagt"
+  ],
+  "rows": [
+   [
+    "Midtjylland",
+    675,
+    35.6,
+    37539.0,
+    20.1
+   ],
+   [
+    "Hovedstaden",
+    941,
+    31.4,
+    37433.0,
+    19.3
+   ],
+   [
+    "Syddanmark",
+    600,
+    31.6,
+    38132.0,
+    18.7
+   ],
+   [
+    "Nordjylland",
+    352,
+    31.7,
+    37851.0,
+    18.2
+   ],
+   [
+    "Sjælland",
+    432,
+    34.2,
+    37801.0,
+    16.2
+   ]
+  ]
+ }
+}
